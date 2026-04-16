@@ -1,0 +1,9 @@
+node_modules
+.next
+backend/venv
+backend/audio_storage
+backend/credentials
+.git
+.vscode
+*.pyc
+__pycache__

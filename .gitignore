@@ -1,0 +1,18 @@
+# Large Builds and Node Modules
+node_modules/
+.next/
+out/
+build/
+dist/
+venv/
+env/
+.venv/
+backend/audio_storage/
+
+# Python compiled files (usually unwanted in any repo)
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Local Question Bank
+QuestionBank/

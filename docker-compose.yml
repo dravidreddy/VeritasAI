@@ -1,0 +1,123 @@
+services:
+  # ==========================================
+  # Unified API Gateway (FastAPI)
+  # ==========================================
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: interview_backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - backend/.env
+    environment:
+      - APP_ENV=production
+      - DEBUG=false
+      - REDIS_URL=redis://redis:6379/0
+    volumes:
+      - ./backend/audio_storage:/app/audio_storage
+      - ./backend/credentials:/app/credentials
+    depends_on:
+      - redis
+      - rabbitmq
+    networks:
+      - pinestack_network
+
+  # ==========================================
+  # Event Message Broker (RabbitMQ)
+  # ==========================================
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: interview_rabbitmq
+    restart: unless-stopped
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    networks:
+      - pinestack_network
+
+  # ==========================================
+  # Background Task Queue (Redis Broker)
+  # ==========================================
+  redis:
+    image: redis:7-alpine
+    container_name: interview_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    networks:
+      - pinestack_network
+
+  # ==========================================
+  # Transcription Worker (Whisper via RabbitMQ)
+  # ==========================================
+  transcription_worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: interview_transcription_worker
+    command: python -m workers.transcription_service
+    restart: unless-stopped
+    env_file:
+      - backend/.env
+    environment:
+      - APP_ENV=production
+      - DEBUG=false
+      - REDIS_URL=redis://redis:6379/0
+      - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672/
+    volumes:
+      - ./backend/audio_storage:/app/audio_storage
+      - ./backend/credentials:/app/credentials
+    depends_on:
+      - backend
+      - rabbitmq
+    networks:
+      - pinestack_network
+
+  # ==========================================
+  # Evaluation Worker (Groq LLM via RabbitMQ)
+  # ==========================================
+  evaluation_worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: interview_evaluation_worker
+    command: python -m workers.evaluation_service
+    restart: unless-stopped
+    env_file:
+      - backend/.env
+    environment:
+      - APP_ENV=production
+      - DEBUG=false
+      - REDIS_URL=redis://redis:6379/0
+      - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672/
+    volumes:
+      - ./backend/audio_storage:/app/audio_storage
+      - ./backend/credentials:/app/credentials
+    depends_on:
+      - backend
+      - rabbitmq
+    networks:
+      - pinestack_network
+
+  # ==========================================
+  # Unified Next.js Frontend
+  # ==========================================
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: interview_frontend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"   # Exposing Next.js on 3000 globally
+    networks:
+      - pinestack_network
+    depends_on:
+      - backend
+
+networks:
+  pinestack_network:
+    driver: bridge
